@@ -22,6 +22,14 @@ Current scope:
 - Uncompressed fixed-length point output
 - Single-scalar, fixed-base scalar, double-scalar, and multiscalar multiplication
 
+## Formal verification
+
+The repository contains a standalone Lean development for selected field,
+curve, scalar-multiplication, and serialization paths in
+[`formal-verification`](../formal-verification/README.md). Its exact established
+claims, assumptions, trusted translation layers, and uncovered APIs are stated
+in the [proof boundary](../formal-verification/PROOF_BOUNDARY.md).
+
 OpenSSL and `p256` are used only as dev/benchmark comparison dependencies.
 
 ## Installation

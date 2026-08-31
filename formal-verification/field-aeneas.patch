@@ -1,0 +1,105 @@
+diff --git a/secp256r1/src/field.rs b/secp256r1/src/field.rs
+index efcf63d..d491c07 100644
+--- a/secp256r1/src/field.rs
++++ b/secp256r1/src/field.rs
+@@ -176,34 +176,38 @@ impl Neg for FieldElement {
+     }
+ }
+
++#[inline(always)]
++fn add_limb(a: u64, b: u64, carry: u64) -> (u64, u64) {
++    let (sum, carry1) = a.overflowing_add(b);
++    let (sum, carry2) = sum.overflowing_add(carry);
++    (sum, u64::from(carry1 || carry2))
++}
++
+ #[inline(always)]
+ fn add_limbs(a: [u64; 4], b: [u64; 4]) -> ([u64; 4], u64) {
+-    let mut out = [0; 4];
+-    let mut carry = 0u64;
++    let (sum0, carry0) = add_limb(a[0], b[0], 0);
++    let (sum1, carry1) = add_limb(a[1], b[1], carry0);
++    let (sum2, carry2) = add_limb(a[2], b[2], carry1);
++    let (sum3, carry3) = add_limb(a[3], b[3], carry2);
+
+-    for i in 0..4 {
+-        let (sum, carry1) = a[i].overflowing_add(b[i]);
+-        let (sum, carry2) = sum.overflowing_add(carry);
+-        out[i] = sum;
+-        carry = u64::from(carry1 | carry2);
+-    }
++    ([sum0, sum1, sum2, sum3], carry3)
++}
+
+-    (out, carry)
++#[inline(always)]
++fn sub_limb(a: u64, b: u64, borrow: u64) -> (u64, u64) {
++    let (difference, borrow1) = a.overflowing_sub(b);
++    let (difference, borrow2) = difference.overflowing_sub(borrow);
++    (difference, u64::from(borrow1 || borrow2))
+ }
+
+ #[inline(always)]
+ fn sub_limbs(a: [u64; 4], b: [u64; 4]) -> ([u64; 4], u64) {
+-    let mut out = [0; 4];
+-    let mut borrow = 0u64;
++    let (difference0, borrow0) = sub_limb(a[0], b[0], 0);
++    let (difference1, borrow1) = sub_limb(a[1], b[1], borrow0);
++    let (difference2, borrow2) = sub_limb(a[2], b[2], borrow1);
++    let (difference3, borrow3) = sub_limb(a[3], b[3], borrow2);
+
+-    for i in 0..4 {
+-        let (difference, borrow1) = a[i].overflowing_sub(b[i]);
+-        let (difference, borrow2) = difference.overflowing_sub(borrow);
+-        out[i] = difference;
+-        borrow = u64::from(borrow1 | borrow2);
+-    }
+-
+-    (out, borrow)
++    ([difference0, difference1, difference2, difference3], borrow3)
+ }
+
+ #[inline(always)]
+@@ -504,6 +508,42 @@ fn be_bytes_from_limbs(limbs: [u64; 4]) -> [u8; 32] {
+     bytes
+ }
+
++pub fn verification_add(a: FieldElement, b: FieldElement) -> FieldElement {
++    a + b
++}
++
++pub fn verification_sub(a: FieldElement, b: FieldElement) -> FieldElement {
++    a - b
++}
++
++pub fn verification_mul(a: FieldElement, b: FieldElement) -> FieldElement {
++    a * b
++}
++
++pub fn verification_neg(a: FieldElement) -> FieldElement {
++    -a
++}
++
++pub fn verification_invert(a: FieldElement) -> Option<FieldElement> {
++    a.invert()
++}
++
++pub fn verification_from_canonical_limbs(limbs: [u64; 4]) -> Option<FieldElement> {
++    FieldElement::from_canonical_limbs(limbs)
++}
++
++pub fn verification_montgomery_limbs(a: FieldElement) -> [u64; 4] {
++    a.montgomery_limbs()
++}
++
++pub fn verification_zero() -> FieldElement {
++    FieldElement::ZERO
++}
++
++pub fn verification_one() -> FieldElement {
++    FieldElement::ONE
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::FieldElement;

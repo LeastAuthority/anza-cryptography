@@ -1,0 +1,28 @@
+diff --git a/Secp256r1/ScalarSerializationApi/Types.lean b/Secp256r1/ScalarSerializationApi/Types.lean
+--- a/Secp256r1/ScalarSerializationApi/Types.lean
++++ b/Secp256r1/ScalarSerializationApi/Types.lean
+@@ -17,11 +17,23 @@ namespace Secp256r1ScalarSerialization
+ /-- [solana_secp256r1::Endianness]
+     Source: 'secp256r1/src/lib.rs', lines 32:0-35:1
+     Visibility: public -/
+-@[discriminant isize]
+ inductive Endianness where
+ | Big : Endianness
+ | Little : Endianness
+
++/- Aeneas normally emits `@[discriminant isize]` on the declaration above.
++Two dependency-closed extracts in one Lean environment make that attribute
++choose the same anonymous global instance name.  Spell out its exact expansion
++with a stable, extraction-specific instance name so the scalar and point APIs
++can be imported together. -/
++def Endianness.read_discriminant : Endianness → Std.Isize
++  | .Big => 0#isize
++  | .Little => 1#isize
++
++instance scalarSerializationDiscriminantEndiannessIsize :
++    Aeneas.Std.Discriminant Endianness Std.Isize where
++  read_discriminant := Endianness.read_discriminant
++
+ /-- [solana_secp256r1::scalar::Scalar]
+     Source: 'secp256r1/src/scalar.rs', lines 14:0-16:1
+     Visibility: public -/

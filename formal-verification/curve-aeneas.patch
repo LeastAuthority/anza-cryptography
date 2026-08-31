@@ -1,0 +1,108 @@
+diff --git a/secp256r1/src/group.rs b/secp256r1/src/group.rs
+index bdd3b92..1aa6ec7 100644
+--- a/secp256r1/src/group.rs
++++ b/secp256r1/src/group.rs
+@@ -395,18 +395,23 @@ impl ProjectivePoint {
+         let mut table = [Self::IDENTITY; 16];
+         table[1] = self;
+
+-        for i in 2..16 {
++        let mut i = 2;
++        while i < 16 {
+             table[i] = table[i - 1] + self;
++            i += 1;
+         }
+         let affine_table = batch_normalize(table);
+
+         let mut out = Self::IDENTITY;
+
+-        for &byte in scalar.iter() {
++        let mut byte_index = 0;
++        while byte_index < 32 {
++            let byte = scalar[byte_index];
+             out = out.double().double().double().double();
+             out = out.add_mixed(affine_table[(byte >> 4) as usize]);
+             out = out.double().double().double().double();
+             out = out.add_mixed(affine_table[(byte & 0x0f) as usize]);
++            byte_index += 1;
+         }
+
+         out
+@@ -571,11 +576,14 @@ fn batch_normalize<const N: usize>(points: [ProjectivePoint; N]) -> [AffinePoint
+     let mut products = [FieldElement::ONE; N];
+     let mut acc = FieldElement::ONE;
+
+-    for (i, point) in points.iter().enumerate() {
++    let mut i = 0;
++    while i < N {
++        let point = points[i];
+         products[i] = acc;
+         if !point.is_identity() {
+             acc = acc * point.z;
+         }
++        i += 1;
+     }
+
+     let Some(mut acc_inverse) = acc.invert() else {
+@@ -583,7 +591,9 @@ fn batch_normalize<const N: usize>(points: [ProjectivePoint; N]) -> [AffinePoint
+     };
+     let mut out = [AffinePoint::IDENTITY; N];
+
+-    for i in (0..N).rev() {
++    let mut i = N;
++    while i > 0 {
++        i -= 1;
+         let point = points[i];
+         if point.is_identity() {
+             continue;
+@@ -655,6 +665,50 @@ fn mul_window8_vartime(
+     out
+ }
+
++// Stable extraction roots for the verification overlay.
++pub fn verification_affine_identity() -> AffinePoint {
++    AffinePoint::IDENTITY
++}
++
++pub fn verification_affine_generator() -> AffinePoint {
++    AffinePoint::GENERATOR
++}
++
++pub fn verification_affine_is_on_curve(point: AffinePoint) -> bool {
++    point.is_on_curve()
++}
++
++pub fn verification_projective_identity() -> ProjectivePoint {
++    ProjectivePoint::IDENTITY
++}
++
++pub fn verification_projective_generator() -> ProjectivePoint {
++    ProjectivePoint::GENERATOR
++}
++
++pub fn verification_to_affine(point: ProjectivePoint) -> AffinePoint {
++    point.to_affine()
++}
++
++pub fn verification_double(point: ProjectivePoint) -> ProjectivePoint {
++    point.double()
++}
++
++pub fn verification_add(lhs: ProjectivePoint, rhs: ProjectivePoint) -> ProjectivePoint {
++    lhs + rhs
++}
++
++pub fn verification_add_mixed(lhs: ProjectivePoint, rhs: AffinePoint) -> ProjectivePoint {
++    lhs.add_mixed(rhs)
++}
++
++pub fn verification_mul_scalar_vartime(
++    point: ProjectivePoint,
++    scalar: [u8; 32],
++) -> ProjectivePoint {
++    point.mul_scalar_vartime(scalar)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::{AffinePoint, ProjectivePoint};

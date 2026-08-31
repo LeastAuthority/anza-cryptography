@@ -1,0 +1,146 @@
+diff --git a/secp256r1/src/field.rs b/secp256r1/src/field.rs
+--- a/secp256r1/src/field.rs
++++ b/secp256r1/src/field.rs
+@@ -85,20 +85,29 @@ impl FieldElement {
+     #[inline]
+     pub(crate) fn sqrt(self) -> Option<Self> {
+         let candidate = self.pow(P_PLUS_ONE_DIV_4);
+-        (candidate.square() == self).then_some(candidate)
++        if candidate.square() == self {
++            Some(candidate)
++        } else {
++            None
++        }
+     }
+
+     #[inline]
+     fn pow(self, exponent: [u8; 32]) -> Self {
+         let mut out = Self::ONE;
+
+-        for byte in exponent {
+-            for bit in (0..8).rev() {
++        let mut byte_index = 0usize;
++        while byte_index < 32 {
++            let byte = exponent[byte_index];
++            let mut bit = 8usize;
++            while bit > 0 {
++                bit -= 1;
+                 out = out.square();
+                 if ((byte >> bit) & 1) == 1 {
+                     out = out * self;
+                 }
+             }
++            byte_index += 1;
+         }
+
+         out
+diff --git a/secp256r1/src/group.rs b/secp256r1/src/group.rs
+--- a/secp256r1/src/group.rs
++++ b/secp256r1/src/group.rs
+@@ -80,7 +80,11 @@ impl AffinePoint {
+             infinity: false,
+         };
+
+-        point.is_on_curve().then_some(point)
++        if point.is_on_curve() {
++            Some(point)
++        } else {
++            None
++        }
+     }
+
+     #[inline]
+@@ -99,10 +103,13 @@ impl AffinePoint {
+             y_bytes.reverse();
+         }
+
+-        Self::new(
+-            FieldElement::from_be_bytes(x_bytes)?,
+-            FieldElement::from_be_bytes(y_bytes)?,
+-        )
++        match FieldElement::from_be_bytes(x_bytes) {
++            None => None,
++            Some(x) => match FieldElement::from_be_bytes(y_bytes) {
++                None => None,
++                Some(y) => Self::new(x, y),
++            },
++        }
+     }
+
+     #[inline]
+@@ -120,19 +127,29 @@ impl AffinePoint {
+             x_bytes.reverse();
+         }
+
+-        let x = FieldElement::from_be_bytes(x_bytes)?;
++        let x = match FieldElement::from_be_bytes(x_bytes) {
++            None => return None,
++            Some(x) => x,
++        };
+         let rhs = x.square() * x - triple(x) + CURVE_B;
+-        let mut y = rhs.sqrt()?;
++        let mut y = match rhs.sqrt() {
++            None => return None,
++            Some(y) => y,
++        };
+
+         if (y.to_be_bytes()[31] & 1) != (bytes[0] & 1) {
+             y = -y;
+         }
+
+-        ((y.to_be_bytes()[31] & 1) == (bytes[0] & 1)).then_some(Self {
+-            x,
+-            y,
+-            infinity: false,
+-        })
++        if (y.to_be_bytes()[31] & 1) == (bytes[0] & 1) {
++            Some(Self {
++                x,
++                y,
++                infinity: false,
++            })
++        } else {
++            None
++        }
+     }
+
+     #[inline]
+@@ -699,6 +716,38 @@ pub fn verification_mul_scalar_vartime(
+     point.mul_scalar_vartime(scalar)
+ }
+
++pub fn verification_affine_to_uncompressed(point: AffinePoint, endianness: Endianness) -> [u8; 64] {
++    point.to_uncompressed(endianness)
++}
++
++pub fn verification_affine_from_uncompressed(
++    bytes: [u8; 64],
++    endianness: Endianness,
++) -> Option<AffinePoint> {
++    AffinePoint::from_uncompressed(&bytes, endianness)
++}
++
++pub fn verification_projective_to_uncompressed(
++    point: ProjectivePoint,
++    endianness: Endianness,
++) -> [u8; 64] {
++    point.to_uncompressed(endianness)
++}
++
++pub fn verification_affine_to_compressed(
++    point: AffinePoint,
++    endianness: Endianness,
++) -> Option<[u8; 33]> {
++    point.to_compressed(endianness)
++}
++
++pub fn verification_affine_from_compressed(
++    bytes: [u8; 33],
++    endianness: Endianness,
++) -> Option<AffinePoint> {
++    AffinePoint::from_compressed(&bytes, endianness)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::{AffinePoint, ProjectivePoint};
